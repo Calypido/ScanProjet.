@@ -23,7 +23,7 @@ jobs:
               open(path, "w", encoding="utf-8").write(s.replace(old, new))
           res = "app/src/main/res/"
           for f in glob.glob(res + "values*/strings.xml"):
-              edit(f, '<string name="app_name">MakeACopy</string>', '<string name="app_name">ScanProjet</string>')
+              edit(f, '<string name="app_name">MakeACopy</string>', '<string name="app_name">ScanDoc</string>')
           edit("app/build.gradle", 'applicationId "de.schliweb.makeacopy"', 'applicationId "io.github.calypido.scanprojet"')
           c = res + "values/colors.xml"
           for old, new in [("FFBB86FC","FFBAE6FD"),("FF6200EE","FF7DD3FC"),("FF3700B3","FF075985"),("FF03DAC5","FF38BDF8")]:
