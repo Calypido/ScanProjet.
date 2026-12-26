@@ -1,0 +1,62 @@
+name: ScanProjet APK
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Personnaliser ScanProjet
+        run: |
+          cat > perso.py <<'PY'
+          import glob, re
+          def edit(path, old, new):
+              s = open(path, encoding="utf-8").read()
+              assert old in s, (path, old)
+              open(path, "w", encoding="utf-8").write(s.replace(old, new))
+          res = "app/src/main/res/"
+          for f in glob.glob(res + "values*/strings.xml"):
+              edit(f, '<string name="app_name">MakeACopy</string>', '<string name="app_name">ScanProjet</string>')
+          edit("app/build.gradle", 'applicationId "de.schliweb.makeacopy"', 'applicationId "io.github.calypido.scanprojet"')
+          c = res + "values/colors.xml"
+          for old, new in [("FFBB86FC","FFBAE6FD"),("FF6200EE","FF7DD3FC"),("FF3700B3","FF075985"),("FF03DAC5","FF38BDF8")]:
+              edit(c, old, new)
+          black = "".join(f'<item name="{n}">@color/black</item>\n        ' for n in ["android:colorBackground","colorSurface","colorSurfaceContainer"])
+          for f in [res + "values/themes.xml", res + "values-night/themes.xml"]:
+              edit(f, '<item name="colorOnPrimary">@color/white</item>', black + '<item name="colorOnPrimary">#082F49</item>')
+          m = "app/src/main/AndroidManifest.xml"
+          s = open(m).read()
+          s = s.replace('@mipmap/ic_launcher_round', '@drawable/ic_scanprojet').replace('@mipmap/ic_launcher', '@drawable/ic_scanprojet')
+          open(m, "w").write(s)
+          open(res + "drawable/ic_scanprojet.xml", "w").write('''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#000000" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#7DD3FC" android:pathData="M34,24h40v60h-40z"/>
+            <path android:fillColor="#082F49" android:pathData="M42,36h24v5h-24zM42,48h24v5h-24zM22,62h64v5h-64z"/>
+          </vector>''')
+          app = glob.glob("app/src/main/java/**/MakeACopyApplication.java", recursive=True)[0]
+          edit(app, "super.onCreate();", "super.onCreate();\n    androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(\n        androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES);")
+          edit(app, "DynamicColors.applyToActivitiesIfAvailable(this);", "// couleurs ScanProjet fixes")
+          PY
+          python3 perso.py
+      - uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.31.6'
+      - name: Compiler
+        env:
+          ABIS: arm64-v8a
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.0.13004108" > /dev/null
+          export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.0.13004108 ANDROID_SDK_ROOT=$ANDROID_HOME NCNN_CMAKE=$(which cmake)
+          bash scripts/build_ncnn_android.sh
+          bash gradlew --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScanProjet-APK
+          path: app/build/outputs/apk/debug/*.apk
